@@ -1,6 +1,7 @@
 package com.krikbuzz.controller;
 
 import com.krikbuzz.dto.response.BallResponse;
+import com.krikbuzz.dto.response.ScoreboardResponse;
 import com.krikbuzz.service.MatchService;
 import com.krikbuzz.service.SimulatorService;
 import java.util.List;
@@ -17,6 +18,16 @@ public class MatchController {
     public MatchController(MatchService matchService, SimulatorService simulatorService) {
         this.matchService = matchService;
         this.simulatorService = simulatorService;
+    }
+
+    @GetMapping
+    public List<ScoreboardResponse> list() {
+        return List.of(matchService.scoreboard(SimulatorService.MATCH_ID));
+    }
+
+    @GetMapping("/{id}")
+    public ScoreboardResponse one(@PathVariable("id") String id) {
+        return matchService.scoreboard(id);
     }
 
     @GetMapping("/{id}/balls")
