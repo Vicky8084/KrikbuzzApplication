@@ -74,10 +74,11 @@ public class FanClient {
     }
 
     private void deliver(Message m) {
-        if (isClosed() || m.seq() <= lastSent) return;   // duplicate mat bhejo
+        boolean isBall = m.seq() > 0;      // chat ka seq 0 hota hai
+        if (isClosed() || (isBall && m.seq() <= lastSent)) return;   // duplicate ball mat bhejo
         try {
             sink.send(m.json());
-            lastSent = m.seq();
+            if (isBall) lastSent = m.seq();
         } catch (Exception e) {
             close();
         }

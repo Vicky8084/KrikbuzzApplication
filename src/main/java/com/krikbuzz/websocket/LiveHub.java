@@ -1,6 +1,7 @@
 package com.krikbuzz.websocket;
 
 import com.krikbuzz.dto.response.BallResponse;
+import com.krikbuzz.dto.response.ChatResponse;
 import com.krikbuzz.service.MatchService;
 import com.krikbuzz.service.SimulatorService;
 import java.io.IOException;
@@ -74,6 +75,12 @@ public class LiveHub extends TextWebSocketHandler {
     @EventListener
     public void onBall(BallResponse ball) {
         FanClient.Message message = toMessage(ball);   // JSON ek hi baar banta hai
+        fans.values().forEach(fan -> fan.offer(message));
+    }
+
+    @EventListener
+    public void onChat(ChatResponse chat) {
+        FanClient.Message message = new FanClient.Message(0, objectMapper.writeValueAsString(chat));
         fans.values().forEach(fan -> fan.offer(message));
     }
 
