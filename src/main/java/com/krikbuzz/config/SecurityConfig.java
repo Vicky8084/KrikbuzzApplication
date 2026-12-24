@@ -1,4 +1,4 @@
-package com.krikbuzz.auth;
+package com.krikbuzz.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +23,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(csrf -> csrf.disable())   // cookie nahi, Bearer token use hota hai
+        http.csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
@@ -34,7 +34,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // Token ke "role" claim ko Spring ke ROLE_ADMIN / ROLE_FAN me badalta hai
     private JwtAuthenticationConverter roleConverter() {
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("role");

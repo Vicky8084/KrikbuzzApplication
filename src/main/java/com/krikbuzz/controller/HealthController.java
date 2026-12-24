@@ -1,4 +1,4 @@
-package com.krikbuzz;
+package com.krikbuzz.controller;
 
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;

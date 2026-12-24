@@ -1,9 +1,9 @@
-package com.krikbuzz.auth;
+package com.krikbuzz.entity;
 
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "users")   // "user" Postgres me reserved word hai
+@Table(name = "users")
 public class User {
 
     @Id
@@ -22,7 +22,7 @@ public class User {
     @Column(nullable = false)
     private String role;
 
-    protected User() {}   // JPA ko chahiye
+    protected User() {}
 
     public User(String email, String passwordHash, String name, String role) {
         this.email = email;
