@@ -34,7 +34,7 @@ public class ChatService {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Max 5 messages per 10 seconds");
         }
         if (moderationService.isAbusive(text)) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Message blocked by moderation");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Message blocked by moderation");
         }
         ChatMessage saved = chatRepository.save(new ChatMessage(userId, userName, matchId, text.trim()));
         ChatResponse response = ChatResponse.from(saved);
