@@ -8,6 +8,7 @@ import com.krikbuzz.util.CricketRules;
 import com.krikbuzz.util.Teams;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -27,10 +28,15 @@ public class SimulatorService {
         this.events = events;
     }
 
-    // pichli ball khatam hone ke 1 second baad agli
-    @Scheduled(fixedDelay = 1000)
+    // pichli ball khatam hone ke 2 second baad agli (fan ko predict karne ka time mile)
+    @Scheduled(fixedDelay = 2000)
     public void tick() {
         nextBall();
+    }
+
+    // jab tak action chal raha hai, nayi ball nahi banegi (same lock)
+    public synchronized <T> T whileNoBall(Supplier<T> action) {
+        return action.get();
     }
 
     // synchronized: scheduler aur admin ek saath aayein to bhi same seq na bane
@@ -52,6 +58,8 @@ public class SimulatorService {
                     game++;
                     innings = 1;
                     target = 0;
+                    // sirf pichle 2 aur naya game rakho, warna data badhta jayega
+                    ballRepository.deleteOldGames(MATCH_ID, game - 2);
                 }
             }
         }
