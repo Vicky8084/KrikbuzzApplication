@@ -13,6 +13,7 @@ class QuestionRouterTest {
     void understandsSimpleQuestions() {
         assertEquals(QuestionRouter.Intent.TOP_SCORER, route("Who is the top scorer?"));
         assertEquals(QuestionRouter.Intent.BATTER, route("How many runs has Karan scored?"));
+        assertEquals(QuestionRouter.Intent.TOP_WICKET_TAKER, route("Abhi tak sabse zyada wicket kisne liye?"));
     }
 
     @Test

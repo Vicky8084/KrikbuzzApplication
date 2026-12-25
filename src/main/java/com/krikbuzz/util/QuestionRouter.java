@@ -50,7 +50,7 @@ public final class QuestionRouter {
         if (q.matches(".*\\b(first|1st) innings\\b.*")) innings = 1;
         if (q.matches(".*\\b(second|2nd) innings\\b.*")) innings = 2;
         q = q.replaceAll("\\s*\\b(in )?(the )?(first|1st|second|2nd) innings\\b", "")
-             .replaceAll("\\s*\\b(so far|right now|now|in (this|the) (match|innings))\\b", "").trim();
+             .replaceAll("\\s*\\b(abhi tak|abhi|match me|so far|right now|now|in (this|the) (match|innings))\\b", "").trim();
 
         List<String> named = new ArrayList<>();
         for (String p : players) {
@@ -76,6 +76,11 @@ public final class QuestionRouter {
         else if (q.matches("(what is |what's )?(the )?(current )?run rate")) intent = Intent.RUN_RATE;
         else if (q.matches("(what is |what's )?(the )?target|how many runs (are )?(needed|required)( to win)?")) intent = Intent.TARGET;
         else if (q.matches("who is batting|who's batting")) intent = Intent.BATTING_NOW;
+        // Hinglish
+        if (q.matches("score (kya|kitna) (hai|h|hua hai|hua h)")) intent = Intent.SCORE;
+        else if (q.matches("(top scorer kaun (hai|h)|sabse (zyada|jyada) runs? (kisne|kiske)( banaye| banaya)?( hain| hai| h)?)")) intent = Intent.TOP_SCORER;
+        else if (q.matches("sabse (zyada|jyada) wickets? (kisne|kiske)( liye| liya)?( hain| hai| h)?")) intent = Intent.TOP_WICKET_TAKER;
+
         return intent == Intent.UNKNOWN ? UNKNOWN : new Query(intent, null, innings);
     }
 }

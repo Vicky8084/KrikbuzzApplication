@@ -10,13 +10,18 @@ import com.krikbuzz.util.QuestionRouter;
 import com.krikbuzz.util.Teams;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AskService {
 
+    private static final Logger log = LoggerFactory.getLogger(AskService.class);
+
     private static final String PROMPT = """
             Classify a cricket fan's question about the CURRENT match. Do not answer it.
+            The question may be in English, Hindi or Hinglish (example: "sabse zyada wicket kisne liye" is TOP_WICKET_TAKER).
             Reply with exactly one line: INTENT|player|innings
             INTENT: SCORE, TOP_SCORER, TOP_WICKET_TAKER, BATTER (a batter's runs, balls, out or not),
             BOWLER (a bowler's wickets, runs, overs), SIXES, FOURS, EXTRAS, RUN_RATE,
@@ -41,7 +46,10 @@ public class AskService {
 
         // Step 1: sawal samjho (AI, warna keywords)
         QuestionRouter.Query query = llmClient.complete(PROMPT, question)
-                .map(QuestionRouter::parse)
+                .map(reply -> {
+                    log.info("Ask classified as: {}", reply);
+                    return QuestionRouter.parse(reply);
+                })
                 .orElseGet(() -> QuestionRouter.byKeywords(question, allPlayers()));
 
         if (query.intent() == QuestionRouter.Intent.BATTING_NOW) return battingNow(matchId);

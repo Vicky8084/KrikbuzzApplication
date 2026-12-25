@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Krikbuzz Live</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <h1>Krikbuzz <span>Live</span></h1>
+    <div id="userBox" hidden>
+      <span id="userName"></span>
+      <button id="logout" type="button" class="ghost">Log out</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="authView" class="card" hidden>
+      <h2 id="authTitle">Log in</h2>
+      <form id="authForm">
+        <div id="nameRow" hidden>
+          <label for="name">Name</label>
+          <input id="name" autocomplete="name" maxlength="50">
+        </div>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <label for="password">Password (at least 6 characters)</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="6" maxlength="72" required>
+        <p id="authError" class="error" role="alert"></p>
+        <button id="authSubmit" type="submit">Log in</button>
+      </form>
+      <button id="authToggle" type="button" class="link">New here? Create an account</button>
+    </section>
+
+    <div id="matchView" hidden>
+      <p id="status" class="status" role="status">Loading match…</p>
+
+      <section class="score" aria-labelledby="battingTeam">
+        <h2 id="battingTeam">–</h2>
+        <p class="total"><span id="runs">–</span> <span class="overs">(<span id="overs">0.0</span> ov)</span></p>
+        <p>Run rate <strong id="runRate">0.00</strong> <span id="chase"></span></p>
+        <p id="players"></p>
+      </section>
+
+      <p id="announce" class="sr-only" aria-live="polite"></p>
+
+      <section class="card" aria-labelledby="feedTitle">
+        <h2 id="feedTitle">Ball by ball</h2>
+        <p id="empty">Waiting for the first ball…</p>
+        <ol id="feed"></ol>
+      </section>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
