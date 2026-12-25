@@ -32,7 +32,8 @@ public class CommentaryService {
             You are a lively cricket commentator. You get one delivery per input line.
             For EVERY line reply with exactly one line: seq|commentary
             Use only the facts in that line. Never say how a batter got out, where the ball went
-            in the field, or any statistic. Maximum 15 words. No other text.""";
+            in the field, or any statistic. For a WICKET line always include the word OUT.
+            Maximum 15 words. No other text.""";
 
     private final LlmClient llmClient;
     private final BallRepository ballRepository;
@@ -97,7 +98,7 @@ public class CommentaryService {
         String text = parts[1].trim();
         Set<Integer> known = Set.copyOf(List.of(ball.innings(), ball.over(), ball.ball(), ball.runs(),
                 ball.extras(), ball.totalRuns(), ball.totalWickets(), ball.target()));
-        if (!CommentaryRules.isSafe(text, ball.runs(), ball.wicket(), known)) return;
+        if (!CommentaryRules.isSafe(text, ball.batter(), ball.runs(), ball.extraType(), ball.wicket(), known)) return;
         ballRepository.saveCommentary(ball.matchId(), ball.seq(), text);
         events.publishEvent(new CommentaryResponse("commentary", ball.seq(), ball.matchId(), text));
     }
@@ -106,7 +107,7 @@ public class CommentaryService {
         String result = b.wicket() ? "WICKET"
                 : !b.extraType().equals("NONE") ? b.extraType()
                 : b.runs() + " runs";
-        return b.seq() + "|over " + b.over() + "." + b.ball() + "|" + b.bowler() + " to " + b.batter()
+        return b.seq() + "|over " + b.over() + "." + b.ball() + "|bowler=" + b.bowler() + "|batter=" + b.batter()
                 + "|" + result + "|score " + b.totalRuns() + "/" + b.totalWickets();
     }
 }

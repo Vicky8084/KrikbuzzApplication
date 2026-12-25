@@ -58,8 +58,8 @@ public class SimulatorService {
                     game++;
                     innings = 1;
                     target = 0;
-                    // sirf pichle 2 aur naya game rakho, warna data badhta jayega
-                    ballRepository.deleteOldGames(MATCH_ID, game - 2);
+                    // pichle 30 game rakho (kai ghante), warna free database bhar jayega
+                    ballRepository.deleteOldGames(MATCH_ID, game - 30);
                 }
             }
         }

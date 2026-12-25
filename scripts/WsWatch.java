@@ -14,7 +14,7 @@ public class WsWatch {
                 return null;
             }
         }).join();
-        Thread.sleep(10_000);
+        Thread.sleep(90_000);
         System.exit(0);
     }
 }

@@ -16,9 +16,15 @@ class CommentaryRulesTest {
     @Test
     void inventedFactsAreRejected() {
         Set<Integer> known = Set.of(1, 3, 57);
-        assertTrue(CommentaryRules.isSafe("Quick single, the score moves to 57.", 1, false, known));
-        assertFalse(CommentaryRules.isSafe("That is his 50 of the night!", 1, false, known));
-        assertFalse(CommentaryRules.isSafe("Huge six into the stands!", 1, false, known));
-        assertFalse(CommentaryRules.isSafe("Caught at long on!", 0, true, known));
+        assertTrue(safe("Quick single, the score moves to 57.", 1, false, known));
+        assertFalse(safe("That is his 50 of the night!", 1, false, known));
+        assertFalse(safe("Huge six into the stands!", 1, false, known));
+        assertFalse(safe("Caught at long on!", 0, true, known));
+        assertFalse(safe("Karan bowls a tight one.", 0, false, known));
+        assertFalse(safe("A crucial moment unfolds.", 0, true, known));
+    }
+
+    private boolean safe(String line, int runs, boolean wicket, Set<Integer> known) {
+        return CommentaryRules.isSafe(line, "Karan", runs, "NONE", wicket, known);
     }
 }
