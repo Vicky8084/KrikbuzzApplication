@@ -46,10 +46,64 @@
 
       <p id="announce" class="sr-only" aria-live="polite"></p>
 
-      <section class="card" aria-labelledby="feedTitle">
+      <div class="tabs" role="tablist" aria-label="Match sections">
+        <button type="button" role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true">Feed</button>
+        <button type="button" role="tab" id="tab-predict" aria-controls="panel-predict" aria-selected="false" tabindex="-1">Predict</button>
+        <button type="button" role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1">Chat</button>
+        <button type="button" role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" tabindex="-1">Ask</button>
+      </div>
+
+      <section class="card" id="panel-feed" role="tabpanel" aria-labelledby="tab-feed">
         <h2 id="feedTitle">Ball by ball</h2>
         <p id="empty">Waiting for the first ball…</p>
         <ol id="feed"></ol>
+      </section>
+
+      <div id="panel-predict" role="tabpanel" aria-labelledby="tab-predict" hidden>
+        <section class="card">
+          <h2>Predict the next over</h2>
+          <p id="openOver">Loading…</p>
+          <div id="buckets" class="row">
+            <button type="button" data-bucket="0-5" disabled>0-5 runs</button>
+            <button type="button" data-bucket="6-10" disabled>6-10 runs</button>
+            <button type="button" data-bucket="11+" disabled>11+ runs</button>
+          </div>
+          <p id="predictMsg" role="status"></p>
+          <p class="hint">Right range: 10 points. Next range: 3 points. Locks when the over starts.</p>
+        </section>
+        <section class="card">
+          <h2>Leaderboard</h2>
+          <p id="boardMsg">Loading…</p>
+          <ol id="leaders"></ol>
+        </section>
+      </div>
+
+      <section class="card" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+        <h2>Fan chat</h2>
+        <p id="chatEmpty">Loading…</p>
+        <ul id="chat" role="log" aria-label="Chat messages" tabindex="0"></ul>
+        <form id="chatForm">
+          <label for="chatText">Your message</label>
+          <input id="chatText" maxlength="300" autocomplete="off" required>
+          <p id="chatError" class="error" role="alert"></p>
+          <button type="submit">Send</button>
+        </form>
+      </section>
+
+      <section class="card" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" hidden>
+        <h2>Ask the match</h2>
+        <div class="row">
+          <button type="button" class="chip">What is the score?</button>
+          <button type="button" class="chip">Who is the top scorer?</button>
+          <button type="button" class="chip">Who has taken the most wickets?</button>
+        </div>
+        <form id="askForm">
+          <label for="question">Your question</label>
+          <input id="question" maxlength="200" autocomplete="off" required>
+          <p class="error" id="askError" role="alert"></p>
+          <button type="submit" id="askSubmit">Ask</button>
+        </form>
+        <p id="answer" role="status"></p>
       </section>
     </div>
   </main>

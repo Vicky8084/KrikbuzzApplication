@@ -33,3 +33,15 @@ button.link { background: none; color: var(--green); padding: 12px 0 0; text-dec
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 8px; top: 8px; z-index: 1; background: #fff; padding: 8px; }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 12px; }
+.tabs button { background: #fff; color: var(--text); padding: 10px 4px; }
+.tabs button[aria-selected="true"] { background: var(--dark); color: #fff; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row button { flex: 1 1 6rem; }
+.chip { background: #e8eeeb; color: var(--text); font-weight: 400; }
+.hint { color: var(--muted); font-size: .9rem; }
+#chat { list-style: none; margin: 0; padding: 0; max-height: 45vh; overflow-y: auto; overflow-wrap: anywhere; }
+#chat li { padding: 6px 0; border-top: 1px solid #e3e8e6; }
+.who { font-weight: 700; }
+#leaders li { padding: 4px 0; overflow-wrap: anywhere; }
+#answer { font-size: 1.1rem; margin-bottom: 0; }

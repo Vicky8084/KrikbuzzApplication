@@ -85,6 +85,7 @@ async function showMatch() {
   $('matchView').hidden = false;
   $('userBox').hidden = false;
   $('userName').textContent = session.user.name;
+  resetPanels();
   setStatus('Loading match…');
   try {
     const board = await api('/api/matches/' + MATCH);
@@ -104,11 +105,16 @@ function connect() {
   if (socket) { socket.onclose = null; socket.close(); }
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
   socket = new WebSocket(`${protocol}://${location.host}/ws?matchId=${MATCH}&since=${lastSeq}`);
-  socket.onopen = () => { retryMs = 1000; setStatus('● Live'); };
+  socket.onopen = () => {
+    retryMs = 1000;
+    setStatus('● Live');
+    loadChat();     // chat replay me nahi aata, isliye dobara lao
+  };
   socket.onmessage = event => {
     const message = JSON.parse(event.data);
     if (message.type === 'ball') onBall(message);
     else if (message.type === 'commentary') onCommentary(message);
+    else if (message.type === 'chat') addChat(message);
   };
   socket.onclose = () => {
     setStatus('Connection lost. Reconnecting…', true);
@@ -149,6 +155,11 @@ function span(className, text) {
 function onBall(ball) {
   if (ball.seq <= lastSeq) return;     // duplicate
   lastSeq = ball.seq;
+  const overKey = `${ball.game}-${ball.innings}-${ball.over}`;
+  if (overKey !== currentOver) {          // naya over: prediction aur leaderboard badle
+    currentOver = overKey;
+    scheduleOverRefresh();
+  }
   renderScore(ball.innings, ball.totalRuns, ball.totalWickets, ball.overs, ball.target);
   $('players').textContent = `Batting: ${ball.batter} · Bowling: ${ball.bowler}`;
 
@@ -171,5 +182,169 @@ function onCommentary(message) {
   const line = $('feed').querySelector(`li[data-seq="${Number(message.ballSeq)}"] .line`);
   if (line) line.textContent = message.text;
 }
+
+// ---------- Tabs (arrow keys se bhi) ----------
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+function selectTab(tab) {
+  for (const t of tabs) {
+    const active = t === tab;
+    t.setAttribute('aria-selected', String(active));
+    t.tabIndex = active ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !active;
+  }
+  if (tab.id === 'tab-predict') refreshPredict();
+  if (tab.id === 'tab-chat') $('chat').scrollTop = $('chat').scrollHeight;
+}
+
+tabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', event => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    selectTab(next);
+    next.focus();
+  });
+});
+
+function resetPanels() {
+  currentOver = '';
+  predicted = '';
+  open = null;
+  $('chat').replaceChildren();
+  $('leaders').replaceChildren();
+  $('answer').textContent = $('question').value = $('chatText').value = '';
+  $('predictMsg').textContent = $('chatError').textContent = $('askError').textContent = '';
+  selectTab(tabs[0]);
+}
+
+// ---------- Predictions ----------
+let currentOver = '';
+let predicted = '';       // jis over par prediction de chuke
+let open = null;
+let overTimer = null;
+const bucketButtons = [...document.querySelectorAll('[data-bucket]')];
+const openKey = () => open && `${open.game}-${open.innings}-${open.over}`;
+
+function scheduleOverRefresh() {
+  if ($('panel-predict').hidden) return;
+  clearTimeout(overTimer);                 // replay me kai over aayein to ek hi call
+  overTimer = setTimeout(refreshPredict, 500);
+}
+
+function refreshPredict() {
+  refreshOpenOver();
+  refreshLeaderboard();
+}
+
+async function refreshOpenOver() {
+  try {
+    open = await api(`/api/matches/${MATCH}/predictions/open`);
+    const done = predicted === openKey();
+    $('openOver').textContent = `Open now: innings ${open.innings}, over ${open.over}`;
+    bucketButtons.forEach(button => button.disabled = done);
+    $('predictMsg').textContent = done ? 'Prediction saved for this over.' : '';
+  } catch {
+    open = null;
+    $('openOver').textContent = 'Could not load the next over. Open this tab again to retry.';
+    bucketButtons.forEach(button => button.disabled = true);
+  }
+}
+
+bucketButtons.forEach(button => button.addEventListener('click', async () => {
+  if (!open) return;
+  const target = open;
+  bucketButtons.forEach(b => b.disabled = true);
+  try {
+    await api(`/api/matches/${MATCH}/predictions`, {
+      method: 'POST',
+      body: JSON.stringify({ innings: target.innings, over: target.over, bucket: button.dataset.bucket })
+    });
+    predicted = `${target.game}-${target.innings}-${target.over}`;
+    $('predictMsg').textContent = `Saved: ${button.dataset.bucket} runs for over ${target.over}.`;
+  } catch (error) {
+    await refreshOpenOver();
+    $('predictMsg').textContent = error.status === 409
+      ? 'That over is locked or already predicted.' : 'Could not save. Try again.';
+  }
+}));
+
+async function refreshLeaderboard() {
+  try {
+    const { leaderboard } = await api(`/api/matches/${MATCH}/leaderboard`);
+    $('leaders').replaceChildren(...leaderboard.slice(0, 10).map(row => {
+      const item = document.createElement('li');
+      item.textContent = `${row.name}: ${row.points} points`;
+      return item;
+    }));
+    $('boardMsg').textContent = leaderboard.length ? '' : 'No scores yet. Make the first prediction!';
+  } catch {
+    $('boardMsg').textContent = 'Could not load the leaderboard.';
+  }
+}
+
+// ---------- Chat ----------
+function addChat(message) {
+  const list = $('chat');
+  if (list.querySelector(`li[data-id="${Number(message.id)}"]`)) return;
+  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  const item = document.createElement('li');
+  item.dataset.id = message.id;
+  item.append(span('who', message.name + ': '), span('', message.text));
+  list.append(item);
+  while (list.children.length > 100) list.firstElementChild.remove();
+  if (nearBottom) list.scrollTop = list.scrollHeight;
+  $('chatEmpty').textContent = '';
+}
+
+async function loadChat() {
+  try {
+    const { messages } = await api(`/api/matches/${MATCH}/chat`);
+    messages.forEach(addChat);
+    $('chatEmpty').textContent = $('chat').children.length ? '' : 'No messages yet. Say something!';
+  } catch {
+    $('chatEmpty').textContent = 'Could not load chat.';
+  }
+}
+
+$('chatForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const text = $('chatText').value.trim();
+  if (!text) return;
+  $('chatError').textContent = '';
+  try {
+    addChat(await api(`/api/matches/${MATCH}/chat`, { method: 'POST', body: JSON.stringify({ text }) }));
+    $('chatText').value = '';
+    $('chat').scrollTop = $('chat').scrollHeight;
+  } catch (error) {
+    const messages = { 422: 'Message blocked: please keep it respectful.', 429: 'Slow down: 5 messages per 10 seconds.' };
+    $('chatError').textContent = messages[error.status] || 'Could not send. Try again.';
+  }
+});
+
+// ---------- Ask the match ----------
+$('askForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const question = $('question').value.trim();
+  if (!question) return;
+  $('askSubmit').disabled = true;
+  $('askError').textContent = '';
+  $('answer').textContent = 'Thinking…';
+  try {
+    const { answer } = await api(`/api/matches/${MATCH}/ask`, { method: 'POST', body: JSON.stringify({ question }) });
+    $('answer').textContent = answer;
+  } catch {
+    $('answer').textContent = '';
+    $('askError').textContent = 'Could not get an answer. Try again.';
+  } finally {
+    $('askSubmit').disabled = false;
+  }
+});
+
+document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => {
+  $('question').value = chip.textContent;
+  $('askForm').requestSubmit();
+}));
 
 if (session) showMatch(); else showAuth();
