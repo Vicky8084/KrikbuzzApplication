@@ -38,20 +38,30 @@ public class GroqLlmClient implements LlmClient {
 
     @Override
     public Optional<String> complete(String systemPrompt, String userText) {
+        return call(model, systemPrompt, userText, 300, TIMEOUT);
+    }
+
+    @Override
+    public Optional<String> complete(String otherModel, String systemPrompt, String userText, int maxTokens) {
+        return call(otherModel, systemPrompt, userText, maxTokens, Duration.ofSeconds(8));
+    }
+
+    private Optional<String> call(String modelName, String systemPrompt, String userText,
+                                  int maxTokens, Duration timeout) {
         if (apiKey.isEmpty()) return Optional.empty();
         try {
             Map<String, Object> body = Map.of(
-                    "model", model,
+                    "model", modelName,
                     "messages", List.of(
                             Map.of("role", "system", "content", systemPrompt),
                             Map.of("role", "user", "content", userText)),
                     "temperature", 0,
                     "reasoning_effort", "low",
                     "include_reasoning", false,
-                    "max_completion_tokens", 300);
+                    "max_completion_tokens", maxTokens);
 
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(TIMEOUT)
+                    .timeout(timeout)
                     .header("Authorization", "Bearer " + apiKey)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))

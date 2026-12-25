@@ -6,4 +6,9 @@ import java.util.Optional;
 public interface LlmClient {
 
     Optional<String> complete(String systemPrompt, String userText);
+
+    // alag model ya lamba jawab chahiye to
+    default Optional<String> complete(String model, String systemPrompt, String userText, int maxTokens) {
+        return complete(systemPrompt, userText);
+    }
 }

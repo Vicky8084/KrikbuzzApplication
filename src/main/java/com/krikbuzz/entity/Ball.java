@@ -31,9 +31,13 @@ public class Ball {
     private int legalBalls;
     private int target;          // sirf 2nd innings me, warna 0
 
+    @Column(length = 200)
+    private String commentary;   // AI wali line; null ho to template dikhta hai
+
     // wide aur no-ball over me count nahi hote
     public boolean isLegal() { return extraType == ExtraType.NONE; }
 
+    public String getCommentary() { return commentary; }
     public String getMatchId() { return matchId; }
     public void setMatchId(String matchId) { this.matchId = matchId; }
     public long getSeq() { return seq; }

@@ -2,6 +2,8 @@ package com.krikbuzz.websocket;
 
 import com.krikbuzz.dto.response.BallResponse;
 import com.krikbuzz.dto.response.ChatResponse;
+import com.krikbuzz.dto.response.CommentaryResponse;
+import com.krikbuzz.service.AudienceTracker;
 import com.krikbuzz.service.MatchService;
 import com.krikbuzz.service.SimulatorService;
 import java.io.IOException;
@@ -28,7 +30,10 @@ public class LiveHub extends TextWebSocketHandler {
     private final MatchService matchService;
     private final ObjectMapper objectMapper;
 
-    public LiveHub(MatchService matchService, ObjectMapper objectMapper) {
+    private final AudienceTracker audience;
+
+    public LiveHub(MatchService matchService, ObjectMapper objectMapper, AudienceTracker audience) {
+        this.audience = audience;
         this.matchService = matchService;
         this.objectMapper = objectMapper;
     }
@@ -55,6 +60,7 @@ public class LiveHub extends TextWebSocketHandler {
         FanClient fan = new FanClient(sink(session), executor, Math.max(since, 0));
         // PEHLE register, PHIR database: isse beech wali koi ball miss nahi hoti
         fans.put(session.getId(), fan);
+        audience.join();
         executor.execute(() -> {
             try {
                 List<FanClient.Message> missed = since < 0 ? List.of()
@@ -69,7 +75,10 @@ public class LiveHub extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         FanClient fan = fans.remove(session.getId());
-        if (fan != null) fan.close();
+        if (fan != null) {
+            audience.leave();
+            fan.close();
+        }
     }
 
     @EventListener
@@ -81,6 +90,13 @@ public class LiveHub extends TextWebSocketHandler {
     @EventListener
     public void onChat(ChatResponse chat) {
         FanClient.Message message = new FanClient.Message(0, objectMapper.writeValueAsString(chat));
+        fans.values().forEach(fan -> fan.offer(message));
+    }
+
+    @EventListener
+    public void onCommentary(CommentaryResponse commentary) {
+        // ball wala "seq" nahi, "ballSeq" hai, isliye replay par asar nahi
+        FanClient.Message message = new FanClient.Message(0, objectMapper.writeValueAsString(commentary));
         fans.values().forEach(fan -> fan.offer(message));
     }
 

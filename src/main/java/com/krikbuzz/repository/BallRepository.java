@@ -20,6 +20,11 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
     // ek innings ki saari balls
     List<Ball> findByMatchIdAndGameNoAndInningsOrderBySeqAsc(String matchId, int gameNo, int innings);
 
+    @Modifying
+    @Transactional
+    @Query("update Ball b set b.commentary = :text where b.matchId = :matchId and b.seq = :seq")
+    void saveCommentary(@Param("matchId") String matchId, @Param("seq") long seq, @Param("text") String text);
+
     // purane games ki balls hatao
     @Modifying
     @Transactional

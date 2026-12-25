@@ -16,12 +16,16 @@ public class MatchService {
 
     private final BallRepository ballRepository;
 
-    public MatchService(BallRepository ballRepository) {
+    private final AudienceTracker audience;
+
+    public MatchService(BallRepository ballRepository, AudienceTracker audience) {
         this.ballRepository = ballRepository;
+        this.audience = audience;
     }
 
     public List<BallResponse> ballsSince(String matchId, long since) {
         checkMatch(matchId);
+        audience.touch();
         return ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(matchId, since)
                 .stream().map(BallResponse::from).toList();
     }
