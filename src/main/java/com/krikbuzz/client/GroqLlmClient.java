@@ -5,6 +5,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -50,15 +51,20 @@ public class GroqLlmClient implements LlmClient {
                                   int maxTokens, Duration timeout) {
         if (apiKey.isEmpty()) return Optional.empty();
         try {
-            Map<String, Object> body = Map.of(
-                    "model", modelName,
-                    "messages", List.of(
-                            Map.of("role", "system", "content", systemPrompt),
-                            Map.of("role", "user", "content", userText)),
-                    "temperature", 0,
-                    "reasoning_effort", "low",
-                    "include_reasoning", false,
-                    "max_completion_tokens", maxTokens);
+            Map<String, Object> body = new HashMap<>();
+            body.put("model", modelName);
+            body.put("messages", List.of(
+                    Map.of("role", "system", "content", systemPrompt),
+                    Map.of("role", "user", "content", userText)));
+            body.put("temperature", 0);
+            body.put("max_completion_tokens", maxTokens);
+            // har model ke reasoning settings alag hain
+            if (modelName.startsWith("qwen/")) {
+                body.put("reasoning_effort", "none");
+            } else {
+                body.put("reasoning_effort", "low");
+                body.put("include_reasoning", false);
+            }
 
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(timeout)
@@ -69,7 +75,7 @@ public class GroqLlmClient implements LlmClient {
 
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
-                log.warn("LLM call failed with status {}", response.statusCode());
+                log.warn("LLM call to {} failed with status {}", modelName, response.statusCode());
                 return Optional.empty();
             }
             String answer = objectMapper.readTree(response.body())

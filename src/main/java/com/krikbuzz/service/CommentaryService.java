@@ -26,7 +26,10 @@ import org.springframework.stereotype.Service;
 public class CommentaryService {
 
     private static final Logger log = LoggerFactory.getLogger(CommentaryService.class);
-    private static final int BATCH = 6;
+    // free plan: din me gine-chune request, isliye ek call me zyada balls
+    private static final int BATCH = 12;
+    private static final int FIRST_BATCH = 6;          // naye viewer ko jaldi AI line dikhe
+    private static final long QUIET_MS = 60_000;
 
     private static final String PROMPT = """
             You are a lively cricket commentator. You get one delivery per input line.
@@ -40,6 +43,7 @@ public class CommentaryService {
     private final AudienceTracker audience;
     private final ApplicationEventPublisher events;
     private final String model;
+    private final String backupModel;
     private final long intervalMs;
 
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -49,12 +53,14 @@ public class CommentaryService {
     public CommentaryService(LlmClient llmClient, BallRepository ballRepository, AudienceTracker audience,
                              ApplicationEventPublisher events,
                              @Value("${app.llm.commentary-model}") String model,
+                             @Value("${app.llm.commentary-backup-model}") String backupModel,
                              @Value("${app.commentary.interval-ms}") long intervalMs) {
         this.llmClient = llmClient;
         this.ballRepository = ballRepository;
         this.audience = audience;
         this.events = events;
         this.model = model;
+        this.backupModel = backupModel;
         this.intervalMs = intervalMs;
     }
 
@@ -68,7 +74,8 @@ public class CommentaryService {
         waiting.addLast(ball);
         if (waiting.size() > BATCH) waiting.pollFirst();
         long now = System.currentTimeMillis();
-        if (waiting.size() == BATCH && now - lastCallAt >= intervalMs) {
+        int needed = now - lastCallAt > QUIET_MS ? FIRST_BATCH : BATCH;
+        if (waiting.size() >= needed && now - lastCallAt >= intervalMs) {
             List<BallResponse> batch = new ArrayList<>(waiting);
             waiting.clear();
             lastCallAt = now;
@@ -79,7 +86,10 @@ public class CommentaryService {
     private void comment(List<BallResponse> batch) {
         try {
             String input = batch.stream().map(this::describe).collect(Collectors.joining("\n"));
-            String reply = llmClient.complete(model, PROMPT, input, 700).orElse("");
+            // pehle model ki limit khatam ho to doosra
+            String reply = llmClient.complete(model, PROMPT, input, 1200)
+                    .or(() -> llmClient.complete(backupModel, PROMPT, input, 1200))
+                    .orElse("");
             Map<Long, BallResponse> bySeq =
                     batch.stream().collect(Collectors.toMap(BallResponse::seq, Function.identity()));
             for (String line : reply.split("\n")) {
