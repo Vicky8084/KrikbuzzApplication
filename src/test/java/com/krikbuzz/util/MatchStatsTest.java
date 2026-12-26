@@ -18,6 +18,12 @@ class MatchStatsTest {
     }
 
     @Test
+    void findsTheLatestMatchingBall() {
+        assertEquals("Last six: Aarav off Mohit, over 1 ball 2 of innings 1.", ask(QuestionRouter.Intent.LAST_SIX, null));
+        assertEquals("No two in this match yet.", ask(QuestionRouter.Intent.LAST_TWO, null));
+    }
+
+    @Test
     void refusesWhatDataCannotAnswer() {
         assertEquals(MatchStats.REFUSAL, ask(QuestionRouter.Intent.UNKNOWN, null));
         assertEquals("I have no data about Kohli in this match.", ask(QuestionRouter.Intent.BATTER, "Kohli"));

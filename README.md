@@ -3,6 +3,31 @@
 A real-time cricket match centre with AI. Live: https://krikbuzz-pa2o.onrender.com
 (free hosting: the first request after idle can take about 2 minutes).
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagrams, data model and trade-offs.
+
+## Test logins
+| Role | Email | Password |
+|---|---|---|
+| Fan | `demo.fan@krikbuzz.com` | `DemoFan123` |
+
+You can also sign up as a new fan. Admin credentials are not published in this public repository; they are
+shared with the submission.
+
+## Feature status
+| Requirement | Status | Notes |
+|---|---|---|
+| M1 Auth and roles | Done | JWT, `FAN` / `ADMIN` enforced on the server |
+| M2 Live feed and scorecard | Done | Every ball stored with `seq` |
+| M3 Realtime and replay | Done | Checked with 50 WebSocket fans on the live link: no gaps or duplicates |
+| M4 Predictions and leaderboard | Done | One per fan per over, locked at over start |
+| M5 Fan chat | Done | Rate limit and moderation |
+| M6a AI commentary | Done, with limits | Template line at once; AI line follows in batches while the free quota lasts |
+| M6b Ask the match | Done | Answers computed from stored balls |
+| M7 Product quality | Done | Mobile-first UI, loading / empty / error states, keyboard and screen-reader basics |
+| G1 Redis, 2 instances | Not built | |
+| G2 AI innings summary | Not built | |
+| Bonus: voice "Ask the match" | Done | Chrome, Edge, Safari |
+
 ## Features
 - Sign up and log in with JWT. Roles `FAN` and `ADMIN`, enforced on the server.
 - Ball simulator for match `demo`, looping forever; every ball has an increasing `seq`.
@@ -58,8 +83,9 @@ return with `since`.
 
 **Prediction lock.** Checking the open over and saving happen under the same lock as ball creation.
 
-**AI cannot invent stats.** For "Ask the match" the model only classifies the question. Java computes
-every number from stored balls, and unsupported questions are refused. Commentary lines that contradict
+**AI cannot invent stats.** For "Ask the match", common questions are matched by strict keyword patterns;
+for the rest the model only classifies the question. Java computes every number from stored balls, and
+unsupported questions are refused. Commentary lines that contradict
 the ball data are rejected.
 
 **AI never blocks the feed.** Each ball goes out at once with a template line. AI lines are generated in
@@ -86,9 +112,14 @@ Needs Java 21 and PostgreSQL. Do not point a local run at the production databas
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin account created at startup |
 | `LLM_API_KEY` | Groq key (optional) |
 
+All variables are listed in [`.env.example`](.env.example).
+
 ```bash
+cp .env.example .env
+set -a; source .env; set +a
 ./mvnw spring-boot:run
 ```
+Edit `.env` before the second command. Then open http://localhost:8080.
 
 ## Tests
 Unit tests (no database needed):
@@ -104,4 +135,20 @@ Load check with 50 WebSocket fans:
 java scripts/WsCheck.java wss://krikbuzz-pa2o.onrender.com
 ```
 
-Built solo with help from AI coding tools.
+## AI usage log
+Built solo. Claude (Anthropic) was the AI tool used, and it wrote most of the code. I set the direction
+(Java Spring Boot, layered architecture, small parts), added each part to the project, ran and tested it,
+set up the database and deployment, and pushed the commits.
+
+| Date | AI helped with | What I ran or checked |
+|---|---|---|
+| 22 Dec | Project setup, auth with JWT and roles | Setup errors fixed, auth run locally |
+| 24 Dec | Layered refactor, simulator, scoreboard, WebSocket replay, Dockerfile, predictions, chat, moderation | Local and live tests, 50-fan WebSocket check |
+| 25 Dec | Commentary, Ask the match, web UI, contract tests, LLM quota fix | Contract tests on the live link, browser checks |
+| 26 Dec | Voice Ask, more Ask questions, documentation | Voice and Ask on the live link |
+
+Problems found by testing and then fixed: AI commentary describing events that did not happen (stricter
+guard rules), a Hinglish question being refused (prompt and keyword patterns), and the free LLM quota
+running out (bigger batches, backup model, keyword-first answers).
+
+AI inside the product: a Groq-hosted LLM for commentary, question classification and chat moderation.

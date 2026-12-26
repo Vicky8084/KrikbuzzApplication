@@ -12,7 +12,8 @@ import java.util.stream.Collectors;
 public final class MatchStats {
 
     public static final String REFUSAL = "I can only answer from this match's ball-by-ball data: score, "
-            + "top scorer, a player's runs or wickets, fours, sixes, extras, run rate and target.";
+            + "top scorer, a player's runs or wickets, fours, sixes, extras, run rate, target, "
+            + "last four/six/wicket, this over and balls left.";
 
     private MatchStats() {}
 
@@ -46,8 +47,111 @@ public final class MatchStats {
             case SIXES -> boundaries(scope, name, 6, "sixes", where);
             case FOURS -> boundaries(scope, name, 4, "fours", where);
             case EXTRAS -> "Extras " + where + ": " + scope.stream().mapToInt(BallResponse::extras).sum() + ".";
+            case BOWLING_NOW -> bowlingNow(balls.getLast());
+            case THIS_OVER -> thisOver(balls);
+            case BALLS_LEFT -> ballsLeft(balls);
+            case REQUIRED_RATE -> requiredRate(balls);
+            case WIDES -> "Wides " + where + ": " + count(scope, b -> b.extraType().equals("WIDE")) + ".";
+            case NO_BALLS -> "No-balls " + where + ": " + count(scope, b -> b.extraType().equals("NO_BALL")) + ".";
+            case DOTS -> "Dot balls " + where + ": "
+                    + count(scope, b -> b.runs() == 0 && b.extraType().equals("NONE")) + ".";
+            case MOST_SIXES -> leader(scope, BallResponse::batter, b -> b.runs() == 6 ? 1 : 0,
+                    "Most sixes " + where + ": %s with %d.", "No six has been hit yet.");
+            case MOST_FOURS -> leader(scope, BallResponse::batter, b -> b.runs() == 4 ? 1 : 0,
+                    "Most fours " + where + ": %s with %d.", "No four has been hit yet.");
+            case STRIKE_RATE -> strikeRate(scope, name, where);
+            case ECONOMY -> economy(scope, name, where);
+            case LAST_BALL -> lastEvent(scope, name, b -> true, "ball", where);
+            case LAST_FOUR -> lastEvent(scope, name, b -> b.runs() == 4, "four", where);
+            case LAST_SIX -> lastEvent(scope, name, b -> b.runs() == 6, "six", where);
+            case LAST_THREE -> lastEvent(scope, name, b -> b.runs() == 3, "three", where);
+            case LAST_TWO -> lastEvent(scope, name, b -> b.runs() == 2, "two", where);
+            case LAST_SINGLE -> lastEvent(scope, name, b -> b.runs() == 1, "single", where);
+            case LAST_WICKET -> lastEvent(scope, name, BallResponse::wicket, "wicket", where);
             default -> REFUSAL;
         };
+    }
+
+    private static long count(List<BallResponse> balls, Predicate<BallResponse> match) {
+        return balls.stream().filter(match).count();
+    }
+
+    // sabse nayi ball dhoondo jo shart poori kare
+    private static String lastEvent(List<BallResponse> balls, String player, Predicate<BallResponse> match,
+                                    String label, String where) {
+        for (int i = balls.size() - 1; i >= 0; i--) {
+            BallResponse b = balls.get(i);
+            boolean samePlayer = player == null || b.batter().equals(player) || b.bowler().equals(player);
+            if (!samePlayer || !match.test(b)) continue;
+            String what = label.equals("ball") ? result(b) + ", " : "";
+            return "Last " + label + (player == null ? "" : " involving " + player) + ": " + what
+                    + b.batter() + " off " + b.bowler() + ", over " + b.over() + " ball " + b.ball()
+                    + " of innings " + b.innings() + ".";
+        }
+        return "No " + label + (player == null ? "" : " involving " + player) + " " + where + " yet.";
+    }
+
+    private static String result(BallResponse b) {
+        if (b.wicket()) return "WICKET";
+        if (b.extraType().equals("WIDE")) return "wide";
+        if (b.extraType().equals("NO_BALL")) return "no-ball";
+        return b.runs() == 1 ? "1 run" : b.runs() + " runs";
+    }
+
+    private static String bowlingNow(BallResponse last) {
+        boolean overDone = last.extraType().equals("NONE") && last.overs().endsWith(".0");
+        return last.bowler() + (overDone ? " has just finished over " : " is bowling over ") + last.over() + ".";
+    }
+
+    private static String thisOver(List<BallResponse> balls) {
+        BallResponse last = balls.getLast();
+        List<BallResponse> over = balls.stream()
+                .filter(b -> b.innings() == last.innings() && b.over() == last.over()).toList();
+        return "Over " + last.over() + ": " + over.stream().mapToInt(b -> b.runs() + b.extras()).sum()
+                + " runs, " + legalBalls(over) + " of 6 balls bowled.";
+    }
+
+    private static List<BallResponse> currentInnings(List<BallResponse> balls) {
+        int innings = balls.getLast().innings();
+        return balls.stream().filter(b -> b.innings() == innings).toList();
+    }
+
+    private static String ballsLeft(List<BallResponse> balls) {
+        List<BallResponse> current = currentInnings(balls);
+        BallResponse last = current.getLast();
+        long left = 120 - legalBalls(current);
+        boolean chased = last.target() > 0 && last.totalRuns() >= last.target();
+        if (left <= 0 || last.totalWickets() >= 10 || chased) return "This innings is over.";
+        return left + " balls (" + (left / 6) + "." + (left % 6) + " overs) are left in this innings.";
+    }
+
+    private static String requiredRate(List<BallResponse> balls) {
+        List<BallResponse> current = currentInnings(balls);
+        BallResponse last = current.getLast();
+        if (last.innings() == 1) return "There is no required rate yet, the first innings is still going on.";
+        long left = 120 - legalBalls(current);
+        int need = last.target() - last.totalRuns();
+        if (need <= 0 || left <= 0 || last.totalWickets() >= 10) return "The chase is over.";
+        return "Required run rate: " + String.format(Locale.US, "%.2f", need * 6.0 / left)
+                + " (" + need + " runs from " + left + " balls).";
+    }
+
+    private static String strikeRate(List<BallResponse> balls, String name, String where) {
+        List<BallResponse> faced = balls.stream()
+                .filter(b -> b.batter().equals(name) && !b.extraType().equals("WIDE")).toList();
+        if (faced.isEmpty()) return name + " has not faced a ball " + where + ".";
+        int runs = faced.stream().mapToInt(BallResponse::runs).sum();
+        return name + "'s strike rate " + where + ": " + String.format(Locale.US, "%.2f", runs * 100.0 / faced.size())
+                + " (" + runs + " runs from " + faced.size() + " balls).";
+    }
+
+    private static String economy(List<BallResponse> balls, String name, String where) {
+        List<BallResponse> bowled = balls.stream().filter(b -> b.bowler().equals(name)).toList();
+        long legal = legalBalls(bowled);
+        if (legal == 0) return name + " has not bowled " + where + ".";
+        int runs = bowled.stream().mapToInt(b -> b.runs() + b.extras()).sum();
+        return name + "'s economy " + where + ": " + String.format(Locale.US, "%.2f", runs * 6.0 / legal)
+                + " runs per over.";
     }
 
     private static String findPlayer(String name) {

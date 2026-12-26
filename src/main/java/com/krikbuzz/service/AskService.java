@@ -25,7 +25,10 @@ public class AskService {
             Reply with exactly one line: INTENT|player|innings
             INTENT: SCORE, TOP_SCORER, TOP_WICKET_TAKER, BATTER (a batter's runs, balls, out or not),
             BOWLER (a bowler's wickets, runs, overs), SIXES, FOURS, EXTRAS, RUN_RATE,
-            TARGET (target or runs needed), BATTING_NOW, UNKNOWN.
+            TARGET (target or runs needed), BATTING_NOW, BOWLING_NOW, THIS_OVER (runs in the current over),
+            BALLS_LEFT, REQUIRED_RATE, WIDES, NO_BALLS, DOTS, MOST_SIXES, MOST_FOURS,
+            STRIKE_RATE (a batter), ECONOMY (a bowler), LAST_BALL, LAST_FOUR, LAST_SIX, LAST_THREE,
+            LAST_TWO, LAST_SINGLE, LAST_WICKET (who and when was the most recent one), UNKNOWN.
             player: the name asked about, or -. innings: 1, 2, or 0 if not mentioned.
             Use UNKNOWN if the question needs anything else: a specific over, one player against another,
             past matches, predictions, opinions, or facts not in ball-by-ball data.
@@ -44,18 +47,30 @@ public class AskService {
     public String ask(String matchId, String question) {
         matchService.checkMatch(matchId);
 
-        // Step 1: sawal samjho (AI, warna keywords)
-        QuestionRouter.Query query = llmClient.complete(PROMPT, question)
-                .map(reply -> {
-                    log.info("Ask classified as: {}", reply);
-                    return QuestionRouter.parse(reply);
-                })
-                .orElseGet(() -> QuestionRouter.byKeywords(question, allPlayers()));
+        // Step 1: sawal samjho. Aam sawal keywords se (AI quota bachta hai), baaki AI se
+        QuestionRouter.Query keywords = QuestionRouter.byKeywords(question, allPlayers());
+        QuestionRouter.Query query = isSimple(keywords) ? keywords : classify(question, keywords);
 
         if (query.intent() == QuestionRouter.Intent.BATTING_NOW) return battingNow(matchId);
 
         // Step 2: jawab database ki balls se Java me banao
         return MatchStats.answer(query, currentGame(matchId));
+    }
+
+    // player wale sawal AI ko dete hain, kyunki unme matlab badal sakta hai
+    private boolean isSimple(QuestionRouter.Query query) {
+        return query.intent() != QuestionRouter.Intent.UNKNOWN
+                && (query.player() == null || query.intent().isLast());
+    }
+
+    // AI fail ho ya ulta-seedha reply de, to keywords wala result
+    private QuestionRouter.Query classify(String question, QuestionRouter.Query fallback) {
+        return llmClient.complete(PROMPT, question)
+                .map(reply -> {
+                    log.info("Ask classified as: {}", reply);
+                    return QuestionRouter.parse(reply);
+                })
+                .orElse(fallback);
     }
 
     private List<String> allPlayers() {
