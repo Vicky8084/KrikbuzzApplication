@@ -68,6 +68,7 @@ $('authForm').addEventListener('submit', async event => {
 
 function logout() {
   save(null);
+  window.speechSynthesis?.cancel();
   if (socket) { socket.onclose = null; socket.close(); socket = null; }
   $('feed').replaceChildren();
   showAuth();
@@ -328,17 +329,20 @@ $('askForm').addEventListener('submit', async event => {
   event.preventDefault();
   const question = $('question').value.trim();
   if (!question) return;
-  $('askSubmit').disabled = true;
+  const speak = byVoice;       // jawab bol kar tabhi, jab sawal bol kar poocha
+  byVoice = false;
+  $('askSubmit').disabled = $('mic').disabled = true;
   $('askError').textContent = '';
   $('answer').textContent = 'Thinking…';
   try {
     const { answer } = await api(`/api/matches/${MATCH}/ask`, { method: 'POST', body: JSON.stringify({ question }) });
     $('answer').textContent = answer;
+    if (speak) say(answer);
   } catch {
     $('answer').textContent = '';
     $('askError').textContent = 'Could not get an answer. Try again.';
   } finally {
-    $('askSubmit').disabled = false;
+    $('askSubmit').disabled = $('mic').disabled = false;
   }
 });
 
@@ -346,5 +350,56 @@ document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click'
   $('question').value = chip.textContent;
   $('askForm').requestSubmit();
 }));
+
+// ---------- Voice "Ask the match" (browser ka Web Speech API) ----------
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let byVoice = false;
+
+function say(text) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = 'en-IN';
+  speechSynthesis.speak(speech);
+}
+
+if (Recognition) {                     // support na ho to button chhupa hi rahega
+  const recognition = new Recognition();
+  recognition.lang = 'en-IN';          // Hinglish bhi English letters me aati hai
+  let listening = false;
+
+  const setListening = on => {
+    listening = on;
+    $('mic').setAttribute('aria-pressed', String(on));
+    $('mic').textContent = on ? '⏹ Stop listening' : '🎤 Ask by voice';
+  };
+
+  $('mic').hidden = false;
+  $('mic').addEventListener('click', () => {
+    if (listening) { recognition.stop(); return; }
+    window.speechSynthesis?.cancel();
+    $('micStatus').textContent = 'Listening… ask your question.';
+    setListening(true);
+    recognition.start();
+  });
+
+  recognition.onresult = event => {
+    $('question').value = event.results[0][0].transcript.slice(0, 200);
+    $('micStatus').textContent = '';
+    byVoice = true;
+    $('askForm').requestSubmit();
+  };
+  recognition.onerror = event => {
+    const messages = {
+      'not-allowed': 'Microphone permission is blocked. Allow it or type your question.',
+      'no-speech': 'I did not hear anything. Try again.'
+    };
+    $('micStatus').textContent = messages[event.error] || 'Voice input failed. Please type your question.';
+  };
+  recognition.onend = () => {
+    setListening(false);
+    if ($('micStatus').textContent.startsWith('Listening')) $('micStatus').textContent = '';
+  };
+}
 
 if (session) showMatch(); else showAuth();

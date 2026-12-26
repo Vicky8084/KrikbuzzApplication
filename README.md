@@ -10,6 +10,7 @@ A real-time cricket match centre with AI. Live: https://krikbuzz-pa2o.onrender.c
 - Over predictions with a live leaderboard.
 - Fan chat with rate limit (5 per 10 s) and AI moderation.
 - Ball-by-ball commentary and "Ask the match".
+- Bonus: voice "Ask the match". Speak the question and the answer is read aloud (Web Speech API; Chrome, Edge, Safari).
 - Mobile-first web UI served by the same app.
 
 ## Stack
