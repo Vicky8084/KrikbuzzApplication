@@ -11,7 +11,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagrams, data model and trade-of
 | Fan | `demo.fan@krikbuzz.com` | `DemoFan123` |
 
 You can also sign up as a new fan. Admin credentials are not published in this public repository; they are
-shared with the submission.
+available on request.
 
 ## Feature status
 | Requirement | Status | Notes |
@@ -30,7 +30,7 @@ shared with the submission.
 
 ## Features
 - Sign up and log in with JWT. Roles `FAN` and `ADMIN`, enforced on the server.
-- Ball simulator for match `demo`, looping forever; every ball has an increasing `seq`.
+- Ball simulator for match `demo`, looping forever; every ball has an increasing `seq`. It pauses after 10 minutes with no one using the match, and resumes on the next request.
 - WebSocket fan-out with replay of missed balls.
 - Over predictions with a live leaderboard.
 - Fan chat with rate limit (5 per 10 s) and AI moderation.

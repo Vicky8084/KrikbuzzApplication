@@ -23,7 +23,11 @@ public class SimulatorService {
     private final BallRepository ballRepository;
     private final ApplicationEventPublisher events;
 
-    public SimulatorService(BallRepository ballRepository, ApplicationEventPublisher events) {
+    private final AudienceTracker audience;
+
+    public SimulatorService(BallRepository ballRepository, ApplicationEventPublisher events,
+                            AudienceTracker audience) {
+        this.audience = audience;
         this.ballRepository = ballRepository;
         this.events = events;
     }
@@ -31,7 +35,8 @@ public class SimulatorService {
     // pichli ball khatam hone ke 2 second baad agli (fan ko predict karne ka time mile)
     @Scheduled(fixedDelay = 2000)
     public void tick() {
-        nextBall();
+        // koi na dekh raha ho to database ko sone do (free plan ke compute hours bachte hain)
+        if (audience.matchInUse()) nextBall();
     }
 
     // jab tak action chal raha hai, nayi ball nahi banegi (same lock)

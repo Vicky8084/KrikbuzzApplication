@@ -25,7 +25,6 @@ public class MatchService {
 
     public List<BallResponse> ballsSince(String matchId, long since) {
         checkMatch(matchId);
-        audience.touch();
         return ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(matchId, since)
                 .stream().map(BallResponse::from).toList();
     }
@@ -64,5 +63,6 @@ public class MatchService {
         if (!SimulatorService.MATCH_ID.equals(matchId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found");
         }
+        audience.touch();      // har match request ka matlab: koi use kar raha hai
     }
 }

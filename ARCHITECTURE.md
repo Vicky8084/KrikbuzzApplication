@@ -119,6 +119,7 @@ erDiagram
 | Commentary in batches | Fits the free LLM quota | AI lines arrive late; template shown until then |
 | Moderation allows messages if the LLM is down | Chat keeps working | Only the word list applies then |
 | Keep 30 games of balls | Fits the free database | Older balls cannot be replayed |
+| Simulator pauses when the match has had no use for 10 minutes | Lets the free database sleep, so it stays up through January | No balls are bowled while nobody is there |
 | `ddl-auto=update` | No migration setup | Not suitable for production schema changes |
 | Plain HTML, CSS, JS | One deploy, no build step, same origin | Less structure than a framework |
 
